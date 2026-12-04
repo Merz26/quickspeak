@@ -70,7 +70,7 @@ export const HeaderModule: React.FC<HeaderModuleProps> = ({
             scrolled || mobileMenuOpen ? 'text-[#0F172A]' : 'text-white'
           }`}
         >
-          IELTS Forecast 2026
+          QuickSpeak
         </a>
 
         {/* Zone 2: Clean single-line text navigation links */}

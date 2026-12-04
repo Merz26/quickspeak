@@ -92,7 +92,7 @@ export const SavedQuestionsModal: React.FC<SavedQuestionsModalProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `IELTS_Speaking_2026_Saved_Deck_${Date.now()}.txt`;
+    link.download = `QuickSpeak_Saved_Deck_${Date.now()}.txt`;
     link.click();
     URL.revokeObjectURL(url);
   };

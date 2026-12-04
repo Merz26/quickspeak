@@ -19,7 +19,7 @@ export const HardwareChassis: React.FC<HardwareChassisProps> = ({
       <footer className="mt-14 border-t border-[#DCE3EC] bg-white">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 type-sm text-[#475569]">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
-            <span className="font-semibold text-[#0F172A]">IELTS Forecast 2026</span>
+            <span className="font-semibold text-[#0F172A]">QuickSpeak</span>
             <span aria-hidden="true">·</span>
             <span>
               {part1Count} Part 1 topics and {part2Count} Part 2 &amp; 3 cue cards

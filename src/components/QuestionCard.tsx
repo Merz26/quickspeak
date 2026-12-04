@@ -46,7 +46,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
 
   const handleCopy = () => {
-    let textToCopy = `IELTS Speaking 2026 Forecast (${part === 'PART_1' ? 'Part 1' : 'Part 2 & 3'})\n`;
+    let textToCopy = `QuickSpeak - IELTS Speaking (${part === 'PART_1' ? 'Part 1' : 'Part 2 & 3'})\n`;
     textToCopy += `Topic: ${topicTitle}\nTags: ${tags.join(', ')}\n\n`;
 
     if (part === 'PART_1') {
