@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gauge, Volume2, VolumeX, X, Sliders, Moon, Sun, Info } from 'lucide-react';
+import { X } from 'lucide-react';
 import { LcdColorTheme } from '../types';
 import { audioSynth } from '../utils/audio';
 
@@ -31,50 +31,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4 font-mono select-none">
-      <div className="bg-zinc-950 border-2 border-zinc-700 max-w-lg w-full p-4 sm:p-6 text-zinc-100 shadow-2xl">
-        {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
-              SETTINGS &amp; PREFERENCES
-            </h2>
-          </div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 backdrop-blur-xs p-4"
+    >
+      <div className="bg-white border border-[#DCE3EC] rounded-2xl max-w-lg w-full p-6 sm:p-8 text-[#0F172A] shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-5 border-b border-[#E2E8F0]">
+          <h2 id="settings-modal-title" className="type-heading text-[#0F172A]">
+            Preferences
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-white border border-zinc-800 hover:border-zinc-600 cursor-pointer"
+            aria-label="Close preferences"
+            className="p-2 -mr-2 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F4F6F9] ui-transition cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* SETTINGS ITEMS */}
-        <div className="space-y-5">
-          {/* LCD DISPLAY COLOR THEME */}
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold uppercase text-zinc-300 mb-2">
-              <span>LCD Matrix Color Palette</span>
-              <span className="text-[10px] text-zinc-500 font-normal">Active: {theme}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
+        {/* Settings Controls */}
+        <div className="py-6 space-y-6">
+          {/* Stage Color Palette */}
+          <div className="space-y-2">
+            <span className="block type-sm font-semibold text-[#0F172A]">
+              Topic stage surface
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Topic stage surface"
+              className="grid grid-cols-3 p-1 rounded-xl bg-[#EBF0F6]"
+            >
               {(
                 [
-                  { id: 'AMBER', name: 'Amber Glow', colorClass: 'bg-[#ffb703] text-black' },
-                  { id: 'GREEN', name: 'Phosphor Green', colorClass: 'bg-[#10b981] text-black' },
-                  { id: 'MONO', name: 'Monochrome', colorClass: 'bg-zinc-100 text-black' },
+                  { id: 'AMBER', name: 'Oxford cobalt' },
+                  { id: 'GREEN', name: 'Forest pine' },
+                  { id: 'MONO', name: 'Carbon ink' },
                 ] as const
               ).map((t) => (
                 <button
                   key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === t.id}
                   onClick={() => {
                     audioSynth.playClick(900);
                     onThemeChange(t.id);
                   }}
-                  className={`p-2 text-xs font-bold uppercase border transition-all cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                     theme === t.id
-                      ? `${t.colorClass} border-white shadow-[0_2px_0_rgba(0,0,0,0.5)]`
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                      ? 'bg-white text-[#0F172A] shadow-xs'
+                      : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {t.name}
@@ -83,18 +93,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* GACHA SPIN SPEED */}
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold uppercase text-zinc-300 mb-2">
-              <span className="flex items-center gap-1.5">
-                <Gauge className="w-3.5 h-3.5 text-[#FF4500]" />
-                Randomizer Reel Speed
+          {/* Draw Speed */}
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="type-sm font-semibold text-[#0F172A]">
+                Topic draw speed
               </span>
-              <span className="text-[#FF4500] font-mono text-xs font-bold">
+              <span className="type-sm text-[#475569] tabular-nums">
                 {(spinSpeedMs / 1000).toFixed(1)}s
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div
+              role="radiogroup"
+              aria-label="Topic draw speed"
+              className="grid grid-cols-3 p-1 rounded-xl bg-[#EBF0F6]"
+            >
               {[
                 { label: 'Fast (0.6s)', ms: 600 },
                 { label: 'Normal (1.2s)', ms: 1200 },
@@ -102,14 +115,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ].map((preset) => (
                 <button
                   key={preset.ms}
+                  type="button"
+                  role="radio"
+                  aria-checked={spinSpeedMs === preset.ms}
                   onClick={() => {
                     audioSynth.playClick(850);
                     onSpeedChange(preset.ms);
                   }}
-                  className={`p-2 text-xs font-semibold uppercase border transition-all cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap tabular-nums ui-transition cursor-pointer ${
                     spinSpeedMs === preset.ms
-                      ? 'bg-[#FF4500] text-white border-white shadow-[0_2px_0_#992600]'
-                      : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700'
+                      ? 'bg-white text-[#0F172A] shadow-xs'
+                      : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {preset.label}
@@ -118,22 +134,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* AUDIO SYNTH CLICK & BEEP VOLUME */}
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold uppercase text-zinc-300 mb-2">
-              <span className="flex items-center gap-1.5">
-                {volume === 0 ? (
-                  <VolumeX className="w-3.5 h-3.5 text-zinc-500" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                )}
-                Hardware Audio Feedback
+          {/* Audio Feedback Volume */}
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="type-sm font-semibold text-[#0F172A]">
+                Interface audio volume
               </span>
-              <span className="text-emerald-400 font-mono text-xs font-bold">
+              <span className="type-sm text-[#475569] tabular-nums">
                 {Math.round(volume * 100)}%
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div
+              role="radiogroup"
+              aria-label="Interface audio volume"
+              className="grid grid-cols-4 p-1 rounded-xl bg-[#EBF0F6]"
+            >
               {[
                 { label: 'Mute', val: 0 },
                 { label: '30%', val: 0.3 },
@@ -144,14 +159,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 return (
                   <button
                     key={step.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
                     onClick={() => {
                       audioSynth.playClick(750 + step.val * 300);
                       onVolumeChange(step.val);
                     }}
-                    className={`p-2 text-xs font-semibold uppercase border transition-all cursor-pointer ${
+                    className={`py-2 px-2 rounded-lg type-sm font-semibold whitespace-nowrap tabular-nums ui-transition cursor-pointer ${
                       isActive
-                        ? 'bg-emerald-600 text-white border-white shadow-[0_2px_0_#064e3b]'
-                        : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700'
+                        ? 'bg-white text-[#0F172A] shadow-xs'
+                        : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     {step.label}
@@ -161,39 +179,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* AUTO-ROLL INTERVAL TOGGLE */}
-          <div className="p-3 bg-zinc-900/60 border border-zinc-800 flex items-center justify-between">
+          {/* Auto-Draw Toggle */}
+          <div className="pt-5 border-t border-[#E2E8F0] flex items-center justify-between gap-4">
             <div>
-              <div className="text-xs font-bold uppercase text-zinc-200">
-                Auto-Roll Carousel
+              <div className="type-body font-semibold text-[#0F172A]">
+                Automatic topic rotation
               </div>
-              <div className="text-[10px] text-zinc-500 mt-0.5">
-                Automatically cycles a new question every 8 seconds for continuous speaking drills.
-              </div>
+              <p className="type-sm text-[#475569] mt-0.5">
+                Draw a fresh question every 8 seconds for rapid speaking drills.
+              </p>
             </div>
             <button
+              type="button"
+              role="switch"
+              aria-checked={autoRoll}
+              aria-label="Toggle automatic topic rotation"
               onClick={() => {
                 audioSynth.playClick(800);
                 onToggleAutoRoll();
               }}
-              className={`px-3 py-1.5 text-xs font-bold uppercase border transition-all cursor-pointer ${
-                autoRoll
-                  ? 'bg-amber-500 text-black border-white shadow-[0_2px_0_#b45309]'
-                  : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ui-transition cursor-pointer ${
+                autoRoll ? 'bg-[#1D4ED8]' : 'bg-[#CBD5E1]'
               }`}
             >
-              {autoRoll ? 'ENABLED (8s)' : 'DISABLED'}
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs ui-transition ${
+                  autoRoll ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
             </button>
           </div>
         </div>
 
-        {/* FOOTER CLOSE */}
-        <div className="mt-6 pt-3 border-t border-zinc-800 flex justify-end">
+        {/* Footer */}
+        <div className="pt-5 border-t border-[#E2E8F0] flex justify-end">
           <button
+            type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase border border-zinc-600 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white type-sm font-semibold ui-transition cursor-pointer"
           >
-            Save &amp; Close
+            Done
           </button>
         </div>
       </div>

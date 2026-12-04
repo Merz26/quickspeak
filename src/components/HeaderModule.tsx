@@ -1,165 +1,209 @@
-import React from 'react';
-import { AppUser } from '../types';
-import { Bookmark, Mic, User as UserIcon, Shield, LogOut, LogIn, Settings } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { PartType } from '../types';
+import { Menu, X } from 'lucide-react';
 import { audioSynth } from '../utils/audio';
 
 interface HeaderModuleProps {
+  currentPart: PartType;
+  onSelectPart: (part: PartType) => void;
   savedCount: number;
   onOpenSavedModal: () => void;
-  micActive: boolean;
-  onToggleMic: () => void;
-  user: AppUser | null;
-  onSignIn: () => void;
-  onSignOut: () => void;
-  onOpenAdminPanel: () => void;
+  onOpenCustomTopics: () => void;
   onOpenSettings: () => void;
 }
 
 export const HeaderModule: React.FC<HeaderModuleProps> = ({
+  currentPart,
+  onSelectPart,
   savedCount,
   onOpenSavedModal,
-  micActive,
-  onToggleMic,
-  user,
-  onSignIn,
-  onSignOut,
-  onOpenAdminPanel,
+  onOpenCustomTopics,
   onOpenSettings,
 }) => {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 12);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleSelectPart = (part: PartType) => {
+    audioSynth.playClick(part === 'PART_1' ? 850 : 950);
+    onSelectPart(part);
+    setMobileMenuOpen(false);
+  };
+
+  const navLinkClass = (active = false) =>
+    `type-sm font-medium whitespace-nowrap shrink-0 ui-transition cursor-pointer py-1 border-b-2 ${
+      scrolled
+        ? active
+          ? 'text-[#0F172A] border-[#1D4ED8]'
+          : 'text-[#475569] border-transparent hover:text-[#0F172A] hover:border-[#CBD5E1]'
+        : active
+          ? 'text-white border-white'
+          : 'text-white/80 border-transparent hover:text-white hover:border-white/50'
+    }`;
+
   return (
     <header
-      id="hardware-header"
-      className="border-b border-zinc-700 bg-zinc-950 px-3 sm:px-4 py-2 sm:py-2.5 font-mono select-none"
+      id="site-header"
+      className={`fixed top-0 inset-x-0 z-40 ui-transition ${
+        scrolled || mobileMenuOpen
+          ? 'bg-white/95 backdrop-blur-md border-b border-[#DCE3EC] text-[#0F172A]'
+          : 'bg-transparent border-b border-transparent text-white'
+      }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {/* BRAND & MODEL PLATE */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-700 px-2 py-1 shadow-inner">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#FF4500]" />
-            <span className="text-xs sm:text-sm font-bold tracking-wide text-zinc-100">
-              IELTS Speaking Forecast Q4 2026
-            </span>
-          </div>
+      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 h-14 sm:h-16 flex items-center justify-between gap-8">
+        {/* Zone 1: Single-element display brand wordmark */}
+        <a
+          href="#top"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className={`font-display text-[1.25rem] font-bold tracking-[-0.025em] whitespace-nowrap shrink-0 ui-transition ${
+            scrolled || mobileMenuOpen ? 'text-[#0F172A]' : 'text-white'
+          }`}
+        >
+          IELTS Forecast 2026
+        </a>
 
-          <div className="hidden md:flex flex-col text-[10px] text-zinc-400">
-            <span className="text-zinc-400 font-medium">
-              Random Question Practice
-            </span>
-          </div>
-        </div>
-
-        {/* CONTROLS: AUTH, ADMIN, SETTINGS, MIC, SAVED VAULT */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* USER ACCOUNT / SIGN IN WITH GOOGLE */}
-          {user ? (
-            <div className="flex items-center gap-1.5 bg-zinc-900 border border-zinc-700 px-2 py-1 text-[10px]">
-              {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || 'User'}
-                  className="w-4 h-4 rounded-full"
-                />
-              ) : (
-                <UserIcon className="w-3.5 h-3.5 text-zinc-400" />
-              )}
-              <span className="text-zinc-200 font-bold max-w-[90px] sm:max-w-[130px] truncate">
-                {user.displayName || user.email}
-              </span>
-
-              {/* ADMIN BADGE & BUTTON */}
-              {user.role === 'admin' ? (
-                <button
-                  onClick={() => {
-                    audioSynth.playClick(950);
-                    onOpenAdminPanel();
-                  }}
-                  className="ml-1 px-2 py-0.5 bg-amber-400 hover:bg-amber-300 text-black text-[9px] font-extrabold uppercase flex items-center gap-1 cursor-pointer transition-colors"
-                  title="Open Administrator Panel"
-                >
-                  <Shield className="w-3 h-3 fill-black" />
-                  <span>Admin</span>
-                </button>
-              ) : (
-                <span className="ml-1 px-1.5 py-0.2 bg-zinc-800 text-zinc-400 text-[9px] uppercase font-semibold">
-                  Student
-                </span>
-              )}
-
-              {/* Logout */}
-              <button
-                onClick={() => {
-                  audioSynth.playClick(600);
-                  onSignOut();
-                }}
-                className="ml-1 text-zinc-500 hover:text-zinc-300 cursor-pointer p-0.5"
-                title="Sign out"
-              >
-                <LogOut className="w-3 h-3" />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => {
-                audioSynth.playClick(850);
-                onSignIn();
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase bg-white hover:bg-zinc-100 text-zinc-900 border border-zinc-300 cursor-pointer transition-colors shadow-xs"
-              title="Sign in with Google to connect Google Drive and save recordings"
-            >
-              <LogIn className="w-3.5 h-3.5 text-blue-600" />
-              <span>Sign In</span>
-            </button>
-          )}
-
-          {/* DEDICATED SEPARATE SETTINGS PAGE/MODAL BUTTON */}
+        {/* Zone 2: Clean single-line text navigation links */}
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
           <button
+            type="button"
+            onClick={() => handleSelectPart('PART_1')}
+            className={navLinkClass(currentPart === 'PART_1')}
+          >
+            Part 1
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectPart('PART_2')}
+            className={navLinkClass(currentPart === 'PART_2')}
+          >
+            Part 2 &amp; 3
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              audioSynth.playClick(880);
+              onOpenCustomTopics();
+            }}
+            className={navLinkClass(false)}
+          >
+            Custom topics
+          </button>
+          <button
+            type="button"
             onClick={() => {
               audioSynth.playClick(900);
               onOpenSettings();
             }}
-            className="flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase font-bold bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 cursor-pointer transition-colors"
-            title="Open System Settings & Audio / Theme Preferences"
+            className={navLinkClass(false)}
           >
-            <Settings className="w-3 h-3 text-amber-400" />
-            <span>Settings</span>
+            Preferences
           </button>
+        </nav>
 
-          {/* Audio Mic Monitor Toggle */}
-          <button
-            onClick={() => {
-              audioSynth.playClick(900);
-              onToggleMic();
-            }}
-            className={`flex items-center gap-1 px-2 py-1 text-[10px] uppercase font-bold border transition-colors cursor-pointer ${
-              micActive
-                ? 'bg-emerald-950 text-emerald-400 border-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.3)]'
-                : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
-            }`}
-            title="Toggle live microphone level monitor during speaking"
-          >
-            <Mic className="w-3 h-3" />
-            <span className="hidden sm:inline">
-              {micActive ? 'MIC: ON' : 'MIC: OFF'}
-            </span>
-          </button>
-
-          {/* SAVED VAULT BUTTON */}
+        {/* Zone 3: Single primary action */}
+        <div className="hidden md:flex items-center shrink-0">
           <button
             id="btn-open-saved-vault"
+            type="button"
             onClick={() => {
               audioSynth.playClick(850);
               onOpenSavedModal();
             }}
-            className="flex items-center gap-1.5 px-3 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider bg-[#FFCC00] hover:bg-[#ffd633] text-black border border-[#B38F00] shadow-[0_2px_0_#B38F00] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer"
+            className={`px-4 py-2 rounded-lg type-sm font-semibold whitespace-nowrap shrink-0 tabular-nums ui-transition cursor-pointer ${
+              scrolled
+                ? 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF]'
+                : 'bg-white text-[#0F172A] hover:bg-white/90'
+            }`}
           >
-            <Bookmark className="w-3.5 h-3.5 fill-black" />
-            <span>SAVED</span>
-            <span className="px-1.5 py-0.2 bg-black text-[#FFCC00] text-[9px] font-extrabold">
-              {savedCount}
-            </span>
+            Saved bank{savedCount > 0 ? ` (${savedCount})` : ''}
           </button>
         </div>
+
+        {/* Mobile Menu Trigger */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={mobileMenuOpen}
+          className={`md:hidden p-2 -mr-2 rounded-lg ui-transition cursor-pointer ${
+            scrolled || mobileMenuOpen ? 'text-[#0F172A] hover:bg-[#EBF0F6]' : 'text-white hover:bg-white/10'
+          }`}
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
       </div>
+
+      {/* Compact Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden bg-white border-t border-[#DCE3EC] px-5 py-4 space-y-3 text-[#0F172A]">
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => handleSelectPart('PART_1')}
+              className={`text-left py-2 type-body font-medium cursor-pointer ${
+                currentPart === 'PART_1' ? 'text-[#1D4ED8] font-semibold' : 'text-[#0F172A]'
+              }`}
+            >
+              Part 1
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectPart('PART_2')}
+              className={`text-left py-2 type-body font-medium cursor-pointer ${
+                currentPart === 'PART_2' ? 'text-[#1D4ED8] font-semibold' : 'text-[#0F172A]'
+              }`}
+            >
+              Part 2 &amp; 3
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                audioSynth.playClick(880);
+                onOpenCustomTopics();
+              }}
+              className="text-left py-2 type-body font-medium text-[#0F172A] cursor-pointer"
+            >
+              Custom topics
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                audioSynth.playClick(900);
+                onOpenSettings();
+              }}
+              className="text-left py-2 type-body font-medium text-[#0F172A] cursor-pointer"
+            >
+              Preferences
+            </button>
+          </div>
+          <div className="pt-3 border-t border-[#DCE3EC]">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                audioSynth.playClick(850);
+                onOpenSavedModal();
+              }}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#1D4ED8] text-white type-sm font-semibold tabular-nums cursor-pointer"
+            >
+              Saved bank{savedCount > 0 ? ` (${savedCount})` : ''}
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

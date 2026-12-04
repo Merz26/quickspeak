@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { PartType, LcdColorTheme, SavedQuestion, Part1Topic, Part2Topic, AppUser } from './types';
-import { audioSynth } from './utils/audio';
 import {
-  initAuth,
-  signInWithGoogle,
-  logOut,
-} from './utils/firebaseAuth';
+  PartType,
+  LcdColorTheme,
+  SavedQuestion,
+  Part1Topic,
+  Part2Topic,
+} from './types';
+import { audioSynth } from './utils/audio';
 import { getAllPart1Topics, getAllPart2Topics } from './utils/questionStore';
 import { HardwareChassis } from './components/HardwareChassis';
 import { HeaderModule } from './components/HeaderModule';
@@ -14,22 +15,23 @@ import { GachaControls } from './components/GachaControls';
 import { QuestionCard } from './components/QuestionCard';
 import { AudioRecorderPanel } from './components/AudioRecorderPanel';
 import { SavedQuestionsModal } from './components/SavedQuestionsModal';
-import { AdminPanelModal } from './components/AdminPanelModal';
+import { CustomTopicsModal } from './components/CustomTopicsModal';
 import { SettingsModal } from './components/SettingsModal';
 
 const LOCAL_STORAGE_SAVED_KEY = 'ielts_forecast_2026_saved_v1';
 const LOCAL_STORAGE_THEME_KEY = 'ielts_forecast_2026_lcd_theme';
 
 export default function App() {
-  // Authentication & Google Drive Access Token
-  const [user, setUser] = useState<AppUser | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [isAdminPanelOpen, setIsAdminPanelOpen] = useState<boolean>(false);
+  const [isCustomTopicsOpen, setIsCustomTopicsOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
-  // Question Store with Admin Custom Additions
-  const [part1TopicsList, setPart1TopicsList] = useState<Part1Topic[]>(() => getAllPart1Topics());
-  const [part2TopicsList, setPart2TopicsList] = useState<Part2Topic[]>(() => getAllPart2Topics());
+  // Question Store with Local Custom Additions
+  const [part1TopicsList, setPart1TopicsList] = useState<Part1Topic[]>(() =>
+    getAllPart1Topics()
+  );
+  const [part2TopicsList, setPart2TopicsList] = useState<Part2Topic[]>(() =>
+    getAllPart2Topics()
+  );
 
   // Navigation & Mode
   const [currentPart, setCurrentPart] = useState<PartType>('PART_1');
@@ -41,7 +43,7 @@ export default function App() {
   const [part1Index, setPart1Index] = useState<number>(0);
   const [part2Index, setPart2Index] = useState<number>(0);
 
-  // Gacha rolling animation state
+  // Rolling animation state
   const [isRolling, setIsRolling] = useState<boolean>(false);
   const [rollingText, setRollingText] = useState<string>('');
   const [spinSpeedMs, setSpinSpeedMs] = useState<number>(1200);
@@ -49,7 +51,7 @@ export default function App() {
   // Part 3 dropdown expansion
   const [part3Expanded, setPart3Expanded] = useState<boolean>(true);
 
-  // LCD Visual Theme
+  // Stage Color Palette
   const [lcdTheme, setLcdTheme] = useState<LcdColorTheme>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem(LOCAL_STORAGE_THEME_KEY);
@@ -70,7 +72,7 @@ export default function App() {
   const [timerActive, setTimerActive] = useState<boolean>(false);
   const [timerPhase, setTimerPhase] = useState<'PREP' | 'SPEAK' | null>(null);
 
-  // Saved Questions Vault
+  // Saved Questions Bank
   const [savedQuestions, setSavedQuestions] = useState<SavedQuestion[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -84,55 +86,17 @@ export default function App() {
   });
   const [isSavedModalOpen, setIsSavedModalOpen] = useState<boolean>(false);
 
-  // Microphone VU level monitor
+  // Microphone level monitor
   const [micActive, setMicActive] = useState<boolean>(false);
-  const [micLevel, setMicLevel] = useState<number>(10);
+  const [micLevel, setMicLevel] = useState<number>(0);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micAnimRef = useRef<number | null>(null);
 
-  // Initialize Firebase Auth Listener
-  useEffect(() => {
-    const unsubscribe = initAuth(
-      (appUser, token) => {
-        setUser(appUser);
-        if (token) setAccessToken(token);
-      },
-      () => {
-        setUser(null);
-        setAccessToken(null);
-      }
-    );
-    return () => unsubscribe();
-  }, []);
-
-  // Handle Google Sign In
-  const handleSignIn = async () => {
-    try {
-      const res = await signInWithGoogle();
-      if (res) {
-        setUser(res.appUser);
-        setAccessToken(res.accessToken);
-        audioSynth.playGachaWin();
-      }
-    } catch (err) {
-      console.error('Sign in failed:', err);
-    }
-  };
-
-  // Handle Sign Out
-  const handleSignOut = async () => {
-    await logOut();
-    setUser(null);
-    setAccessToken(null);
-  };
-
-  // Reload questions when admin updates or imports
   const handleQuestionsUpdated = () => {
     setPart1TopicsList(getAllPart1Topics());
     setPart2TopicsList(getAllPart2Topics());
   };
 
-  // Persist saved questions
   useEffect(() => {
     try {
       localStorage.setItem(LOCAL_STORAGE_SAVED_KEY, JSON.stringify(savedQuestions));
@@ -141,18 +105,15 @@ export default function App() {
     }
   }, [savedQuestions]);
 
-  // Persist LCD Theme
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_THEME_KEY, lcdTheme);
   }, [lcdTheme]);
 
-  // Sync AudioSynth
   useEffect(() => {
     audioSynth.setEnabled(soundEnabled);
     audioSynth.setVolume(volume);
   }, [soundEnabled, volume]);
 
-  // Dynamic tag extraction across all questions (including custom additions)
   const availableTags = Array.from(
     new Set([
       ...part1TopicsList.flatMap((t) => t.tags),
@@ -160,7 +121,6 @@ export default function App() {
     ])
   ).sort();
 
-  // Filtering function for topics
   const filterTopicItem = (topic: Part1Topic | Part2Topic) => {
     if (quarterlyOnly && !topic.isQuarterlyForecast) {
       return false;
@@ -172,12 +132,15 @@ export default function App() {
       const q = searchTopicQuery.toLowerCase().trim();
       const inTitle = topic.topicTitle.toLowerCase().includes(q);
       const inTags = topic.tags.some((t) => t.toLowerCase().includes(q));
-      const inSubtitle = 'subtitle' in topic && topic.subtitle?.toLowerCase().includes(q);
+      const inSubtitle =
+        'subtitle' in topic && topic.subtitle?.toLowerCase().includes(q);
       const inSource = topic.source?.toLowerCase().includes(q);
 
       let inQuestions = false;
       if ('questions' in topic) {
-        inQuestions = (topic as Part1Topic).questions.some((qu) => qu.toLowerCase().includes(q));
+        inQuestions = (topic as Part1Topic).questions.some((qu) =>
+          qu.toLowerCase().includes(q)
+        );
       } else if ('cueCard' in topic) {
         const p2 = topic as Part2Topic;
         inQuestions =
@@ -193,12 +156,13 @@ export default function App() {
     return true;
   };
 
-  // Active dataset filtering
   const filteredPart1 = part1TopicsList.filter(filterTopicItem);
   const filteredPart2 = part2TopicsList.filter(filterTopicItem);
 
-  const activePart1List = filteredPart1.length > 0 ? filteredPart1 : part1TopicsList;
-  const activePart2List = filteredPart2.length > 0 ? filteredPart2 : part2TopicsList;
+  const activePart1List =
+    filteredPart1.length > 0 ? filteredPart1 : part1TopicsList;
+  const activePart2List =
+    filteredPart2.length > 0 ? filteredPart2 : part2TopicsList;
 
   const currentTopic1 = activePart1List[part1Index % activePart1List.length];
   const currentTopic2 = activePart2List[part2Index % activePart2List.length];
@@ -249,7 +213,10 @@ export default function App() {
       micStreamRef.current = stream;
       setMicActive(true);
 
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
       const audioCtx = new AudioCtx();
       const analyser = audioCtx.createAnalyser();
       const source = audioCtx.createMediaStreamSource(stream);
@@ -277,7 +244,7 @@ export default function App() {
     }
   };
 
-  // PULL GACHA CORE LOGIC
+  // Draw random topic
   const pullGacha = useCallback(() => {
     if (isRolling) return;
     setIsRolling(true);
@@ -309,14 +276,18 @@ export default function App() {
     }, stepDuration);
   }, [isRolling, currentPart, activePart1List, activePart2List, spinSpeedMs]);
 
-  // Spacebar hotkey to pull gacha
+  // Spacebar hotkey to draw a new topic
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLButtonElement
       ) {
+        return;
+      }
+      if (isSavedModalOpen || isSettingsOpen || isCustomTopicsOpen) {
         return;
       }
       if (e.code === 'Space') {
@@ -326,7 +297,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pullGacha]);
+  }, [pullGacha, isSavedModalOpen, isSettingsOpen, isCustomTopicsOpen]);
 
   // Auto-roll ticker
   useEffect(() => {
@@ -341,7 +312,6 @@ export default function App() {
     };
   }, [autoRoll, isRolling, pullGacha]);
 
-  // Toggle Save Current Question
   const handleToggleSave = () => {
     if (isCurrentSaved) {
       setSavedQuestions((prev) =>
@@ -380,7 +350,6 @@ export default function App() {
     }
   };
 
-  // Launch practice timer
   const handleStartTimer = (phase: 'PREP' | 'SPEAK') => {
     setTimerPhase(phase);
     setTimerSeconds(phase === 'PREP' ? 60 : 120);
@@ -395,7 +364,6 @@ export default function App() {
     audioSynth.playClick(600);
   };
 
-  // Select question from saved vault to practice
   const handleSelectFromSaved = (saved: SavedQuestion) => {
     setCurrentPart(saved.part);
     if (saved.part === 'PART_1') {
@@ -425,161 +393,152 @@ export default function App() {
     );
   };
 
-  // Update notes
   const handleUpdateNotes = (id: string, notes: string) => {
     setSavedQuestions((prev) =>
       prev.map((q) => (q.id === id ? { ...q, notes } : q))
     );
   };
 
-  // Remove saved
   const handleRemoveSaved = (id: string) => {
     setSavedQuestions((prev) => prev.filter((q) => q.id !== id));
   };
 
-  const currentPoolTotal = currentPart === 'PART_1' ? part1TopicsList.length : part2TopicsList.length;
-  const currentFilteredTotal = currentPart === 'PART_1' ? activePart1List.length : activePart2List.length;
+  const currentPoolTotal =
+    currentPart === 'PART_1' ? part1TopicsList.length : part2TopicsList.length;
+  const currentFilteredTotal =
+    currentPart === 'PART_1' ? activePart1List.length : activePart2List.length;
+
+  const handleSwitchPart = (part: PartType) => {
+    setCurrentPart(part);
+    if (part === 'PART_2') setPart3Expanded(true);
+  };
 
   return (
-    <div className="min-h-screen bg-[#0d0d0f] text-[#EDEDED] py-2 sm:py-6 px-2 sm:px-4">
-      {/* HARDWARE CHASSIS CONTAINER */}
-      <HardwareChassis micActive={micActive} micLevel={micLevel}>
-        {/* MODULE 1: HEADER PLATE & BRAND STATUS & AUTH & SEPARATE SETTINGS */}
-        <HeaderModule
-          savedCount={savedQuestions.length}
-          onOpenSavedModal={() => setIsSavedModalOpen(true)}
-          micActive={micActive}
-          onToggleMic={toggleMic}
-          user={user}
-          onSignIn={handleSignIn}
-          onSignOut={handleSignOut}
-          onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-        />
+    <HardwareChassis
+      part1Count={part1TopicsList.length}
+      part2Count={part2TopicsList.length}
+    >
+      {/* Single-line fixed top bar */}
+      <HeaderModule
+        currentPart={currentPart}
+        onSelectPart={handleSwitchPart}
+        savedCount={savedQuestions.length}
+        onOpenSavedModal={() => setIsSavedModalOpen(true)}
+        onOpenCustomTopics={() => setIsCustomTopicsOpen(true)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
 
-        {/* MODULE 2: RETRO LCD MATRIX DISPLAY */}
-        <LcdScreen
-          currentPart={currentPart}
-          selectedTopicTitle={activeTopic.topicTitle}
-          selectedSubtitle={
-            currentPart === 'PART_1'
-              ? (activeTopic as Part1Topic).subtitle
-              : 'IELTS Speaking Part 2 Long Turn + Part 3 Follow-up'
-          }
-          tags={activeTopic.tags}
-          isRolling={isRolling}
-          rollingText={rollingText}
-          theme={lcdTheme}
-          totalTopics={currentFilteredTotal}
-          currentIndex={currentPart === 'PART_1' ? part1Index : part2Index}
-          isSaved={isCurrentSaved}
-          hasPart3={currentPart === 'PART_2'}
-          part3Expanded={part3Expanded}
-          onTogglePart3={() => {
-            audioSynth.playClick(800);
-            setPart3Expanded(!part3Expanded);
-          }}
-          frequencyBadge={activeTopic.frequency}
-          isQuarterlyForecast={activeTopic.isQuarterlyForecast}
-          source={activeTopic.source}
-          soundEnabled={soundEnabled}
-          onToggleSound={() => {
-            const next = !soundEnabled;
-            setSoundEnabled(next);
-            if (next) audioSynth.playClick(900);
-          }}
-          timerSeconds={timerSeconds}
-          timerActive={timerActive}
-          timerPhase={timerPhase}
-        />
+      {/* Full-bleed chromatic active topic stage */}
+      <LcdScreen
+        currentPart={currentPart}
+        selectedTopicTitle={activeTopic.topicTitle}
+        selectedSubtitle={
+          currentPart === 'PART_1'
+            ? (activeTopic as Part1Topic).subtitle
+            : 'Prepare for one minute, speak for two minutes, then continue into Part 3 discussion.'
+        }
+        isRolling={isRolling}
+        rollingText={rollingText}
+        theme={lcdTheme}
+        totalTopics={currentFilteredTotal}
+        currentIndex={currentPart === 'PART_1' ? part1Index : part2Index}
+        isSaved={isCurrentSaved}
+        frequencyBadge={activeTopic.frequency}
+        isQuarterlyForecast={activeTopic.isQuarterlyForecast}
+        source={activeTopic.source}
+        soundEnabled={soundEnabled}
+        onToggleSound={() => {
+          const next = !soundEnabled;
+          setSoundEnabled(next);
+          if (next) audioSynth.playClick(900);
+        }}
+        onPullGacha={pullGacha}
+        timerSeconds={timerSeconds}
+        timerActive={timerActive}
+        timerPhase={timerPhase}
+      />
 
-        {/* MODULE 3: CONDENSED GACHA CONTROLS (DIRECTLY ABOVE TOPIC CARD) */}
-        {/* Collapses the random question, part chooser, and database filter into a streamlined control bar */}
-        <GachaControls
-          currentPart={currentPart}
-          onSelectPart={(part) => {
-            setCurrentPart(part);
-            if (part === 'PART_2') setPart3Expanded(true);
-          }}
-          onPullGacha={pullGacha}
-          isRolling={isRolling}
-          selectedTag={selectedTag}
-          onSelectTag={setSelectedTag}
-          availableTags={availableTags}
-          quarterlyOnly={quarterlyOnly}
-          onToggleQuarterlyOnly={setQuarterlyOnly}
-          searchTopicQuery={searchTopicQuery}
-          onSearchTopicQueryChange={setSearchTopicQuery}
-          totalFilteredCount={currentFilteredTotal}
-          totalPoolCount={currentPoolTotal}
-        />
+      {/* Balanced two-column interactive speaking studio */}
+      <main className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 py-8 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Primary Examination Sheet */}
+          <div className="lg:col-span-8">
+            <QuestionCard
+              part={currentPart}
+              topicTitle={activeTopic.topicTitle}
+              tags={activeTopic.tags}
+              questions={
+                currentPart === 'PART_1'
+                  ? (activeTopic as Part1Topic).questions
+                  : undefined
+              }
+              cuePrompt={
+                currentPart === 'PART_2'
+                  ? (activeTopic as Part2Topic).cueCard.prompt
+                  : undefined
+              }
+              cuePoints={
+                currentPart === 'PART_2'
+                  ? (activeTopic as Part2Topic).cueCard.points
+                  : undefined
+              }
+              part3Questions={
+                currentPart === 'PART_2'
+                  ? (activeTopic as Part2Topic).part3Questions
+                  : undefined
+              }
+              vocabularyHints={
+                currentPart === 'PART_2'
+                  ? (activeTopic as Part2Topic).vocabularyHints
+                  : undefined
+              }
+              isSaved={isCurrentSaved}
+              onToggleSave={handleToggleSave}
+              part3Expanded={part3Expanded}
+              onTogglePart3={() => {
+                audioSynth.playClick(800);
+                setPart3Expanded(!part3Expanded);
+              }}
+              onTagClick={(tag) => {
+                audioSynth.playClick(800);
+                setSelectedTag(tag);
+              }}
+            />
+          </div>
 
-        {/* MODULE 4: ACTIVE TOPIC QUESTION CARD & TASK 3 EXPANSION */}
-        <QuestionCard
-          part={currentPart}
-          topicTitle={activeTopic.topicTitle}
-          subtitle={
-            currentPart === 'PART_1'
-              ? (activeTopic as Part1Topic).subtitle
-              : undefined
-          }
-          tags={activeTopic.tags}
-          isQuarterlyForecast={activeTopic.isQuarterlyForecast}
-          source={activeTopic.source}
-          questions={
-            currentPart === 'PART_1'
-              ? (activeTopic as Part1Topic).questions
-              : undefined
-          }
-          cuePrompt={
-            currentPart === 'PART_2'
-              ? (activeTopic as Part2Topic).cueCard.prompt
-              : undefined
-          }
-          cuePoints={
-            currentPart === 'PART_2'
-              ? (activeTopic as Part2Topic).cueCard.points
-              : undefined
-          }
-          part3Questions={
-            currentPart === 'PART_2'
-              ? (activeTopic as Part2Topic).part3Questions
-              : undefined
-          }
-          vocabularyHints={
-            currentPart === 'PART_2'
-              ? (activeTopic as Part2Topic).vocabularyHints
-              : undefined
-          }
-          isSaved={isCurrentSaved}
-          onToggleSave={handleToggleSave}
-          part3Expanded={part3Expanded}
-          onTogglePart3={() => {
-            audioSynth.playClick(800);
-            setPart3Expanded(!part3Expanded);
-          }}
-          timerActive={timerActive}
-          timerSeconds={timerSeconds}
-          timerPhase={timerPhase}
-          onStartTimer={handleStartTimer}
-          onResetTimer={handleResetTimer}
-          onTagClick={(tag) => {
-            audioSynth.playClick(800);
-            setSelectedTag(tag);
-          }}
-        />
+          {/* Right Practice Studio Rail */}
+          <aside className="lg:col-span-4 space-y-6">
+            <GachaControls
+              currentPart={currentPart}
+              onSelectPart={handleSwitchPart}
+              selectedTag={selectedTag}
+              onSelectTag={setSelectedTag}
+              availableTags={availableTags}
+              quarterlyOnly={quarterlyOnly}
+              onToggleQuarterlyOnly={setQuarterlyOnly}
+              searchTopicQuery={searchTopicQuery}
+              onSearchTopicQueryChange={setSearchTopicQuery}
+              totalFilteredCount={currentFilteredTotal}
+              totalPoolCount={currentPoolTotal}
+              timerActive={timerActive}
+              timerSeconds={timerSeconds}
+              timerPhase={timerPhase}
+              onStartTimer={handleStartTimer}
+              onResetTimer={handleResetTimer}
+            />
 
-        {/* MODULE 5: IN-MEMORY AUDIO RECORDER & GOOGLE DRIVE CONNECTOR */}
-        <AudioRecorderPanel
-          currentPart={currentPart}
-          topicTitle={activeTopic.topicTitle}
-          user={user}
-          accessToken={accessToken}
-          onRequireAuth={handleSignIn}
-        />
-      </HardwareChassis>
+            <AudioRecorderPanel
+              currentPart={currentPart}
+              topicTitle={activeTopic.topicTitle}
+              micActive={micActive}
+              micLevel={micLevel}
+              onToggleMic={toggleMic}
+            />
+          </aside>
+        </div>
+      </main>
 
-      {/* DEDICATED SEPARATE SETTINGS MODAL / PAGE */}
+      {/* Modals */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
@@ -596,7 +555,6 @@ export default function App() {
         onThemeChange={setLcdTheme}
       />
 
-      {/* SAVED QUESTIONS VAULT / PRACTICE SESSIONS MODAL */}
       <SavedQuestionsModal
         isOpen={isSavedModalOpen}
         onClose={() => setIsSavedModalOpen(false)}
@@ -606,13 +564,11 @@ export default function App() {
         onUpdateNotes={handleUpdateNotes}
       />
 
-      {/* ADMINISTRATOR PANEL MODAL (INSTRUCTOR ONLY: lehoangphuc.contact@gmail.com) */}
-      <AdminPanelModal
-        isOpen={isAdminPanelOpen}
-        onClose={() => setIsAdminPanelOpen(false)}
-        currentUserEmail={user?.email || null}
+      <CustomTopicsModal
+        isOpen={isCustomTopicsOpen}
+        onClose={() => setIsCustomTopicsOpen(false)}
         onQuestionsUpdated={handleQuestionsUpdated}
       />
-    </div>
+    </HardwareChassis>
   );
 }

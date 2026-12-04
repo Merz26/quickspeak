@@ -1,60 +1,57 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Square, Play, Pause, CloudUpload, Check, AlertCircle, RefreshCw, Trash2, ExternalLink } from 'lucide-react';
-import { PartType, AppUser, AudioRecordingItem } from '../types';
+import {
+  Mic,
+  Square,
+  Play,
+  Pause,
+  Download,
+  AlertCircle,
+  Trash2,
+} from 'lucide-react';
+import { PartType } from '../types';
 import { audioSynth } from '../utils/audio';
-import { getOrCreateFolder, uploadAudioToDrive, shareFileWithTeacher } from '../utils/googleDrive';
-import { ADMIN_EMAIL } from '../utils/firebaseAuth';
-import { saveSharedRecording, saveUserRecordings, getUserRecordings } from '../utils/recordingsStore';
 
 interface AudioRecorderPanelProps {
   currentPart: PartType;
   topicTitle: string;
-  user: AppUser | null;
-  accessToken: string | null;
-  onRequireAuth: () => void;
-  onOpenMyRecordings?: () => void;
+  micActive: boolean;
+  micLevel: number;
+  onToggleMic: () => void;
 }
+
+const formatTime = (secs: number) => {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+};
 
 export const AudioRecorderPanel: React.FC<AudioRecorderPanelProps> = ({
   currentPart,
   topicTitle,
-  user,
-  accessToken,
-  onRequireAuth,
+  micActive,
+  micLevel,
+  onToggleMic,
 }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [isPlayingLocal, setIsPlayingLocal] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadSuccessLink, setUploadSuccessLink] = useState<string | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [showConfirmUpload, setShowConfirmUpload] = useState(false);
+  const [recorderError, setRecorderError] = useState<string | null>(null);
 
-  // Audio recording refs
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const localAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Clean up blob url on unmount
   useEffect(() => {
     return () => {
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
   }, [blobUrl]);
 
-  // Format seconds into MM:SS
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  };
-
   const handleStartRecording = async () => {
-    setUploadError(null);
-    setUploadSuccessLink(null);
+    setRecorderError(null);
     if (blobUrl) {
       URL.revokeObjectURL(blobUrl);
       setBlobUrl(null);
@@ -65,7 +62,6 @@ export const AudioRecorderPanel: React.FC<AudioRecorderPanelProps> = ({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioSynth.playClick(900);
 
-      // Determine supported mime type
       const mimeType = MediaRecorder.isTypeSupported('audio/webm')
         ? 'audio/webm'
         : 'audio/mp4';
@@ -85,8 +81,6 @@ export const AudioRecorderPanel: React.FC<AudioRecorderPanelProps> = ({
         const url = URL.createObjectURL(audioBlob);
         setRecordedBlob(audioBlob);
         setBlobUrl(url);
-
-        // Stop all media tracks
         stream.getTracks().forEach((track) => track.stop());
       };
 
@@ -98,8 +92,11 @@ export const AudioRecorderPanel: React.FC<AudioRecorderPanelProps> = ({
         setRecordingSeconds((prev) => prev + 1);
       }, 1000);
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Please allow microphone access in your browser.';
-      setUploadError(`Microphone access error: ${errorMsg}`);
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : 'Please allow microphone access in your browser.';
+      setRecorderError(`Microphone access error: ${errorMsg}`);
     }
   };
 
@@ -126,253 +123,161 @@ export const AudioRecorderPanel: React.FC<AudioRecorderPanelProps> = ({
     }
   };
 
-  const handleAudioEnded = () => {
-    setIsPlayingLocal(false);
-  };
+  const handleDownloadRecording = () => {
+    if (!recordedBlob || !blobUrl) return;
+    audioSynth.playClick(850);
+    const cleanTopic = topicTitle.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 30);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const ext = recordedBlob.type.includes('mp4') ? 'mp4' : 'webm';
+    const fileName = `IELTS_${currentPart}_${cleanTopic}_${timestamp}.${ext}`;
 
-  // Upload to Google Drive
-  const handleUploadClick = () => {
-    if (!user || !accessToken) {
-      onRequireAuth();
-      return;
-    }
-    // Show explicit user confirmation dialog
-    setShowConfirmUpload(true);
-  };
-
-  const executeDriveUpload = async () => {
-    if (!recordedBlob || !accessToken || !user) return;
-    setShowConfirmUpload(false);
-    setIsUploading(true);
-    setUploadError(null);
-
-    try {
-      audioSynth.playClick(850);
-      // 1. Get or create "IELTS Speaking Practice" folder in user's Drive
-      const folderId = await getOrCreateFolder(accessToken);
-
-      // 2. Generate clean filename
-      const cleanTopic = topicTitle.replace(/[^a-zA-Z0-9]/g, '_').slice(0, 30);
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const ext = recordedBlob.type.includes('mp4') ? 'mp4' : 'webm';
-      const fileName = `IELTS_${currentPart}_${cleanTopic}_${timestamp}.${ext}`;
-
-      // 3. Upload file
-      const { fileId, webViewLink } = await uploadAudioToDrive(
-        accessToken,
-        recordedBlob,
-        fileName,
-        folderId
-      );
-
-      // 4. Share file with teacher / admin
-      await shareFileWithTeacher(accessToken, fileId, ADMIN_EMAIL);
-
-      // 5. Store record in student's recordings & admin shared registry
-      const newRecording: AudioRecordingItem = {
-        id: `rec-${Date.now()}`,
-        fileName,
-        mimeType: recordedBlob.type,
-        durationSeconds: recordingSeconds,
-        createdAt: Date.now(),
-        topicTitle,
-        part: currentPart,
-        driveFileId: fileId,
-        driveWebViewLink: webViewLink,
-        driveFolderId: folderId,
-        uploadedAt: Date.now(),
-        userEmail: user.email || 'Unknown student',
-        userName: user.displayName || user.email || 'Student',
-        userId: user.uid,
-        isSharedWithAdmin: true,
-      };
-
-      // Save to user's list
-      const userList = getUserRecordings(user.uid);
-      saveUserRecordings(user.uid, [newRecording, ...userList]);
-
-      // Save to shared list so admin can review
-      saveSharedRecording(newRecording);
-
-      setUploadSuccessLink(webViewLink);
-      audioSynth.playGachaWin();
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : 'Upload failed. Please try again.';
-      setUploadError(errorMsg);
-      audioSynth.playClick(400);
-    } finally {
-      setIsUploading(false);
-    }
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = fileName;
+    link.click();
   };
 
   return (
-    <div className="border border-zinc-700 bg-zinc-950 p-3 sm:p-4 font-mono select-none">
-      {/* HEADER */}
-      <div className="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3">
-        <div className="flex items-center gap-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${isRecording ? 'bg-red-500 animate-ping' : 'bg-zinc-600'}`} />
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-            PRACTICE AUDIO RECORDER (LOCAL MEMORY & GOOGLE DRIVE)
-          </span>
-        </div>
-        <span className="text-[10px] text-zinc-500 hidden sm:inline">
-          {user ? `Signed in as ${user.displayName || user.email}` : 'Sign in to upload to Google Drive'}
-        </span>
+    <section className="bg-white border border-[#DCE3EC] rounded-2xl p-6 space-y-5">
+      {/* Header + Mic Level Check Toggle */}
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="type-heading text-[#0F172A]">Voice recorder</h2>
+        <button
+          type="button"
+          onClick={() => {
+            audioSynth.playClick(900);
+            onToggleMic();
+          }}
+          className={`type-sm font-medium ui-transition cursor-pointer whitespace-nowrap ${
+            micActive ? 'text-[#047857]' : 'text-[#475569] hover:text-[#0F172A]'
+          }`}
+        >
+          {micActive ? 'Stop mic check' : 'Test mic'}
+        </button>
       </div>
 
-      {/* CONTROLS BAY */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Record / Stop Action */}
-        <div className="flex items-center gap-2">
-          {!isRecording ? (
-            <button
-              onClick={handleStartRecording}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs uppercase tracking-wider border border-red-400 active:translate-y-0.5 transition-all cursor-pointer shadow-[0_2px_0_#7f1d1d]"
-            >
-              <Mic className="w-4 h-4" />
-              <span>Record Answer</span>
-            </button>
-          ) : (
-            <button
-              onClick={handleStopRecording}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-red-400 border border-red-500 font-bold text-xs uppercase tracking-wider animate-pulse active:translate-y-0.5 cursor-pointer"
-            >
-              <Square className="w-4 h-4 fill-current" />
-              <span>Stop Recording</span>
-            </button>
-          )}
+      {/* Live Microphone Level Bar when active */}
+      {micActive && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between type-sm text-[#475569] tabular-nums">
+            <span>Microphone input</span>
+            <span>{Math.min(100, Math.max(0, micLevel))}%</span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-[#EBF0F6] overflow-hidden">
+            <div
+              className="h-full bg-[#047857] rounded-full transition-[width] duration-100 ease-out"
+              style={{ width: `${Math.min(100, Math.max(6, micLevel))}%` }}
+            />
+          </div>
+        </div>
+      )}
 
-          {/* Time Counter */}
-          <div className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 font-mono text-sm text-amber-400 font-bold min-w-[70px] text-center">
+      {/* Main Recording Clock + Primary CTA */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div
+            className={`type-heading tabular-nums ${
+              isRecording ? 'text-[#DC2626]' : 'text-[#0F172A]'
+            }`}
+          >
             {formatTime(recordingSeconds)}
+          </div>
+          <div className="type-sm text-[#475569]">
+            {isRecording
+              ? 'Recording answer'
+              : blobUrl
+                ? 'Clip ready on this device'
+                : 'Stays private in your browser'}
           </div>
         </div>
 
-        {/* Local Playback & Reset */}
-        {blobUrl && (
-          <div className="flex items-center gap-2">
-            <audio
-              ref={localAudioRef}
-              src={blobUrl}
-              onEnded={handleAudioEnded}
-              className="hidden"
-            />
+        {!isRecording ? (
+          <button
+            type="button"
+            onClick={handleStartRecording}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white type-sm font-semibold whitespace-nowrap shrink-0 ui-transition cursor-pointer"
+          >
+            <Mic className="w-4 h-4" />
+            <span>Record</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleStopRecording}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white type-sm font-semibold whitespace-nowrap shrink-0 ui-transition cursor-pointer"
+          >
+            <Square className="w-4 h-4 fill-current" />
+            <span>Stop</span>
+          </button>
+        )}
+      </div>
+
+      {/* Local Playback & Device Download Row */}
+      {blobUrl && (
+        <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+          <audio
+            ref={localAudioRef}
+            src={blobUrl}
+            onEnded={() => setIsPlayingLocal(false)}
+            className="hidden"
+          />
+
+          <div className="flex items-center justify-between gap-3">
             <button
+              type="button"
               onClick={togglePlayback}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 text-xs uppercase font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 type-sm font-semibold text-[#0F172A] hover:text-[#1D4ED8] ui-transition cursor-pointer"
             >
               {isPlayingLocal ? (
                 <>
-                  <Pause className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Pause</span>
+                  <Pause className="w-4 h-4" />
+                  <span>Pause playback</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Review Local</span>
+                  <Play className="w-4 h-4" />
+                  <span>Play recording</span>
                 </>
               )}
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 if (blobUrl) URL.revokeObjectURL(blobUrl);
                 setBlobUrl(null);
                 setRecordedBlob(null);
                 setRecordingSeconds(0);
-                setUploadSuccessLink(null);
-                setUploadError(null);
+                setRecorderError(null);
               }}
+              aria-label="Discard recording"
               title="Discard recording"
-              className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-500 hover:text-red-400 border border-zinc-800 cursor-pointer"
+              className="p-2 rounded-lg text-[#475569] hover:text-[#DC2626] hover:bg-[#FEF2F2] ui-transition cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
-        )}
 
-        {/* Upload to Google Drive */}
-        {recordedBlob && (
-          <div className="flex items-center gap-2">
-            {!uploadSuccessLink ? (
-              <button
-                onClick={handleUploadClick}
-                disabled={isUploading}
-                className="flex items-center gap-1.5 px-4 py-2 bg-[#0066CC] hover:bg-[#0052a3] text-white font-bold text-xs uppercase tracking-wider border border-blue-400 active:translate-y-0.5 transition-all cursor-pointer shadow-[0_2px_0_#003366] disabled:opacity-50"
-              >
-                {isUploading ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Uploading to Drive...</span>
-                  </>
-                ) : (
-                  <>
-                    <CloudUpload className="w-4 h-4" />
-                    <span>Save to Google Drive</span>
-                  </>
-                )}
-              </button>
-            ) : (
-              <a
-                href={uploadSuccessLink}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950 text-emerald-300 border border-emerald-600 text-xs font-bold uppercase hover:underline"
-              >
-                <Check className="w-4 h-4" />
-                <span>Open in Drive</span>
-                <ExternalLink className="w-3 h-3 ml-0.5" />
-              </a>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* FEEDBACK STATUS & CONFIRMATION MODAL */}
-      {uploadError && (
-        <div className="mt-3 p-2 bg-red-950/80 border border-red-700 text-red-300 text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-          <span>{uploadError}</span>
+          {recordedBlob && (
+            <button
+              type="button"
+              onClick={handleDownloadRecording}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F4F6F9] hover:bg-[#EBF0F6] text-[#0F172A] border border-[#DCE3EC] type-sm font-semibold ui-transition cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[#1D4ED8]" />
+              <span>Download audio</span>
+            </button>
+          )}
         </div>
       )}
 
-      {uploadSuccessLink && (
-        <div className="mt-2.5 text-[11px] text-zinc-400 flex items-center gap-1.5 bg-emerald-950/40 p-2 border border-emerald-800">
-          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>
-            Recording stored in your Google Drive folder <strong>&ldquo;IELTS Speaking Practice&rdquo;</strong> and shared with teacher/admin for review.
-          </span>
+      {/* Error feedback */}
+      {recorderError && (
+        <div className="pt-3 border-t border-[#E2E8F0] flex items-start gap-2 type-sm text-[#DC2626]">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{recorderError}</span>
         </div>
       )}
-
-      {/* EXPLICIT CONFIRMATION MODAL FOR WORKSPACE API DATA UPLOAD */}
-      {showConfirmUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="bg-zinc-900 border-2 border-zinc-600 max-w-md w-full p-4 font-mono shadow-2xl">
-            <h3 className="text-sm font-bold uppercase text-white mb-2 flex items-center gap-2">
-              <CloudUpload className="w-4 h-4 text-blue-400" />
-              Upload Audio to Google Drive?
-            </h3>
-            <p className="text-xs text-zinc-300 leading-relaxed mb-4">
-              This action will upload your recording ({formatTime(recordingSeconds)}) to an <strong>&ldquo;IELTS Speaking Practice&rdquo;</strong> folder in your personal Google Drive and grant view access to your teacher (<strong>{ADMIN_EMAIL}</strong>) so they can review your speaking response.
-            </p>
-            <div className="flex justify-end gap-2 text-xs">
-              <button
-                onClick={() => setShowConfirmUpload(false)}
-                className="px-3 py-1.5 bg-zinc-800 text-zinc-300 border border-zinc-700 uppercase font-semibold hover:bg-zinc-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={executeDriveUpload}
-                className="px-4 py-1.5 bg-[#0066CC] text-white border border-blue-400 uppercase font-bold hover:bg-[#0052a3] cursor-pointer"
-              >
-                Confirm &amp; Upload
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 };

@@ -1,6 +1,15 @@
 import React, { useState } from 'react';
 import { SavedQuestion, PartType } from '../types';
-import { Bookmark, Trash2, Play, Search, X, Check, Download, ExternalLink, FileText, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  Bookmark,
+  Trash2,
+  Play,
+  Search,
+  X,
+  Download,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { audioSynth } from '../utils/audio';
 
 interface SavedQuestionsModalProps {
@@ -30,12 +39,10 @@ export const SavedQuestionsModal: React.FC<SavedQuestionsModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Extract all tags from saved questions
   const allSavedTags = Array.from(
     new Set(savedQuestions.flatMap((q) => q.tags))
   ).sort();
 
-  // Filtered list
   const filtered = savedQuestions.filter((item) => {
     if (filterPart !== 'ALL' && item.part !== filterPart) return false;
     if (filterQuarterly === 'QUARTERLY' && !item.isQuarterlyForecast) return false;
@@ -60,22 +67,22 @@ export const SavedQuestionsModal: React.FC<SavedQuestionsModalProps> = ({
     audioSynth.playClick(900);
     const content = savedQuestions
       .map((item, idx) => {
-        let str = `[${idx + 1}] ${item.part === 'PART_1' ? 'PART 1' : 'PART 2 & 3'}: ${item.topicTitle}\n`;
-        str += `TAGS: ${item.tags.join(', ')}\n`;
-        str += `SAVED AT: ${new Date(item.savedAt).toLocaleDateString()}\n`;
+        let str = `[${idx + 1}] ${item.part === 'PART_1' ? 'Part 1' : 'Part 2 & 3'}: ${item.topicTitle}\n`;
+        str += `Tags: ${item.tags.join(', ')}\n`;
+        str += `Saved: ${new Date(item.savedAt).toLocaleDateString()}\n`;
         if (item.part === 'PART_1') {
-          str += `QUESTIONS:\n` + item.questions.map((q, i) => `  ${i + 1}. ${q}`).join('\n');
+          str += `Questions:\n` + item.questions.map((q, i) => `  ${i + 1}. ${q}`).join('\n');
         } else {
-          str += `CUE PROMPT: ${item.cuePrompt}\n`;
+          str += `Cue prompt: ${item.cuePrompt}\n`;
           if (item.cuePoints) {
-            str += `POINTS:\n` + item.cuePoints.map((p) => `  - ${p}`).join('\n');
+            str += `Points:\n` + item.cuePoints.map((p) => `  - ${p}`).join('\n');
           }
           if (item.part3Questions && item.part3Questions.length > 0) {
-            str += `\nPART 3 QUESTIONS:\n` + item.part3Questions.map((p3, i) => `  ${i + 1}. ${p3}`).join('\n');
+            str += `\nPart 3 questions:\n` + item.part3Questions.map((p3, i) => `  ${i + 1}. ${p3}`).join('\n');
           }
         }
         if (item.notes) {
-          str += `\nPERSONAL NOTES: ${item.notes}\n`;
+          str += `\nPersonal notes: ${item.notes}\n`;
         }
         return str + '\n----------------------------------------\n';
       })
@@ -93,397 +100,359 @@ export const SavedQuestionsModal: React.FC<SavedQuestionsModalProps> = ({
   return (
     <div
       id="saved-questions-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-xs select-none font-mono"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="saved-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#0F172A]/60 backdrop-blur-xs"
     >
-      <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-zinc-900 border-2 border-zinc-600 shadow-[0_10px_30px_rgba(0,0,0,0.8)] text-zinc-100 overflow-hidden">
-        {/* MODAL TOP BAR */}
-        <div className="flex items-center justify-between px-4 py-3 bg-zinc-950 border-b border-zinc-700">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 bg-[#FFCC00]" />
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-              Saved Questions & Practice Sessions
-            </span>
-            <span className="px-2 py-0.5 text-[10px] bg-zinc-800 text-amber-400 border border-zinc-700 font-semibold">
+      <div className="relative w-full max-w-4xl max-h-[88vh] flex flex-col bg-white border border-[#DCE3EC] rounded-2xl shadow-2xl text-[#0F172A] overflow-hidden">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-[#E2E8F0]">
+          <div className="flex items-baseline gap-3">
+            <h2 id="saved-modal-title" className="type-heading text-[#0F172A]">
+              Saved question bank
+            </h2>
+            <span className="type-sm text-[#475569] tabular-nums">
               {savedQuestions.length} saved
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-4">
             <button
+              type="button"
               onClick={handleExportText}
               disabled={savedQuestions.length === 0}
-              className="flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase font-bold bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 disabled:opacity-40 transition-colors cursor-pointer"
-              title="Export all saved questions as .txt file"
+              className="inline-flex items-center gap-1.5 type-sm font-medium text-[#1D4ED8] hover:underline disabled:opacity-40 cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-3 h-3" />
-              <span>Export</span>
+              <Download className="w-4 h-4" />
+              <span>Export text</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 audioSynth.playClick(600);
                 onClose();
               }}
-              className="p-1 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-              title="Close saved questions view"
+              aria-label="Close saved question bank"
+              className="p-2 -mr-2 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F4F6F9] ui-transition cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* CONTROLS STRIP */}
-        <div className="p-3 bg-zinc-900 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-          {/* Part & Forecast Scope Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex items-center gap-1">
+        {/* Filter Controls Bar */}
+        <div className="px-6 py-4 bg-[#F4F6F9] border-b border-[#E2E8F0] space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Part Segmented Filter */}
+            <div
+              role="tablist"
+              aria-label="Filter saved questions by exam part"
+              className="inline-grid grid-cols-3 p-1 rounded-xl bg-[#EBF0F6]"
+            >
               {(['ALL', 'PART_1', 'PART_2'] as const).map((partMode) => (
                 <button
                   key={partMode}
+                  type="button"
+                  role="tab"
+                  aria-selected={filterPart === partMode}
                   onClick={() => {
                     audioSynth.playClick(800);
                     setFilterPart(partMode);
                   }}
-                  className={`px-2.5 py-1 text-[10px] uppercase font-bold border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                     filterPart === partMode
-                      ? 'bg-[#FF4500] text-white border-[#B22200]'
-                      : 'bg-zinc-950 text-zinc-400 border-zinc-700 hover:text-zinc-200'
+                      ? 'bg-white text-[#0F172A] shadow-xs'
+                      : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {partMode === 'ALL'
-                    ? 'All Parts'
+                    ? 'All parts'
                     : partMode === 'PART_1'
-                    ? 'Part 1'
-                    : 'Part 2 & 3'}
+                      ? 'Part 1'
+                      : 'Part 2 & 3'}
                 </button>
               ))}
             </div>
 
-            <div className="h-4 w-px bg-zinc-700 hidden sm:block" />
+            {/* Scope Select */}
+            <select
+              aria-label="Filter by question set"
+              value={filterQuarterly}
+              onChange={(e) => {
+                audioSynth.playClick(800);
+                setFilterQuarterly(e.target.value as 'ALL' | 'QUARTERLY' | 'CORE');
+              }}
+              className="px-3.5 py-2 rounded-xl bg-white border border-[#DCE3EC] type-sm text-[#0F172A] cursor-pointer"
+            >
+              <option value="ALL">All sets</option>
+              <option value="QUARTERLY">Forecast 2026</option>
+              <option value="CORE">Core bank</option>
+            </select>
 
-            <div className="flex items-center gap-1">
-              {[
-                { id: 'ALL', label: 'All Forecasts' },
-                { id: 'QUARTERLY', label: 'Forecast 2026' },
-                { id: 'CORE', label: 'Core Bank' },
-              ].map((scope) => (
-                <button
-                  key={scope.id}
-                  onClick={() => {
-                    audioSynth.playClick(800);
-                    setFilterQuarterly(scope.id as 'ALL' | 'QUARTERLY' | 'CORE');
-                  }}
-                  className={`px-2 py-1 text-[10px] uppercase font-semibold border transition-colors cursor-pointer ${
-                    filterQuarterly === scope.id
-                      ? 'bg-amber-400 text-black border-amber-500 font-bold'
-                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-                  }`}
-                >
-                  {scope.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Search box */}
-          <div className="flex items-center gap-1 bg-zinc-950 border border-zinc-700 px-2 py-1 w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search topic or question..."
-              className="w-full bg-transparent text-[11px] text-zinc-200 placeholder-zinc-600 focus:outline-hidden"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
+            {/* Tag Select */}
+            {allSavedTags.length > 0 && (
+              <select
+                aria-label="Filter by category"
+                value={selectedTag}
+                onChange={(e) => {
+                  audioSynth.playClick(750);
+                  setSelectedTag(e.target.value);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white border border-[#DCE3EC] type-sm text-[#0F172A] cursor-pointer"
               >
-                <X className="w-3 h-3" />
-              </button>
+                <option value="ALL">All categories</option>
+                {allSavedTags.map((tag) => (
+                  <option key={tag} value={tag}>
+                    {tag}
+                  </option>
+                ))}
+              </select>
             )}
+
+            {/* Search Input */}
+            <div className="relative flex-1 min-w-[200px] flex items-center">
+              <Search className="w-4 h-4 text-[#475569] absolute left-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search saved topics..."
+                className="w-full pl-10 pr-8 py-2 rounded-xl bg-white border border-[#DCE3EC] type-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] ui-transition"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* TAGS FILTER STRIP */}
-        {allSavedTags.length > 0 && (
-          <div className="px-3 py-2 bg-zinc-950/70 border-b border-zinc-800 flex items-center gap-1.5 overflow-x-auto text-[10px]">
-            <span className="text-zinc-500 uppercase font-semibold shrink-0">
-              Filter:
-            </span>
-            <button
-              onClick={() => setSelectedTag('ALL')}
-              className={`px-2 py-0.5 uppercase border shrink-0 cursor-pointer ${
-                selectedTag === 'ALL'
-                  ? 'bg-zinc-200 text-black border-zinc-300 font-bold'
-                  : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
-              }`}
-            >
-              All
-            </button>
-            {allSavedTags.map((tag) => (
-              <button
-                key={tag}
-                onClick={() => {
-                  audioSynth.playClick(750);
-                  setSelectedTag(tag);
-                }}
-                className={`px-2 py-0.5 uppercase border shrink-0 cursor-pointer ${
-                  selectedTag === tag
-                    ? 'bg-[#0066CC] text-white border-[#004080] font-bold'
-                    : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
-                }`}
-              >
-                #{tag}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* QUESTIONS LIST BODY */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {/* Hairline-Divided Saved List */}
+        <div className="flex-1 overflow-y-auto px-6">
           {filtered.length === 0 ? (
-            <div className="py-12 text-center text-zinc-500 border border-dashed border-zinc-800 p-6">
-              <Bookmark className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              <div className="text-xs uppercase font-bold">
+            <div className="py-16 text-center space-y-2">
+              <Bookmark className="w-7 h-7 mx-auto text-[#94A3B8]" />
+              <p className="type-body font-semibold text-[#0F172A]">
                 {savedQuestions.length === 0
-                  ? 'No questions saved yet'
-                  : 'No matching questions found'}
-              </div>
-              <p className="text-[11px] mt-1 text-zinc-500">
+                  ? 'No saved topics yet'
+                  : 'No matching saved topics'}
+              </p>
+              <p className="type-sm text-[#475569] max-w-md mx-auto">
                 {savedQuestions.length === 0
-                  ? 'Randomize a question and click "Save" to build your practice list.'
-                  : 'Try clearing your search query or selecting "All" topics.'}
+                  ? 'Save any topic from the practice stage to build your personal revision deck and keep speaking notes.'
+                  : 'Try clearing your search or switching back to all parts.'}
               </p>
             </div>
           ) : (
-            filtered.map((item) => {
-              const isExpanded = expandedId === item.id;
-              const isEditingNotes = editingNotesId === item.id;
+            <div className="divide-y divide-[#E2E8F0]">
+              {filtered.map((item) => {
+                const isExpanded = expandedId === item.id;
+                const isEditingNotes = editingNotesId === item.id;
 
-              return (
-                <div
-                  key={item.id}
-                  className="border border-zinc-700 bg-zinc-950 p-3 hover:border-zinc-500 transition-colors"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <span
-                          className={`text-[9px] font-bold px-1.5 py-0.2 uppercase ${
-                            item.part === 'PART_1'
-                              ? 'bg-[#0066CC] text-white'
-                              : 'bg-[#FFCC00] text-black'
-                          }`}
-                        >
-                          {item.part === 'PART_1' ? 'Part 1' : 'Part 2 & 3'}
-                        </span>
+                return (
+                  <div key={item.id} className="py-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="type-body font-semibold text-[#0F172A]">
+                          {item.topicTitle}
+                        </h3>
 
-                        {item.isQuarterlyForecast ? (
-                          <span className="text-[9px] font-bold uppercase px-1.5 py-0.2 bg-amber-400 text-black">
-                            Quarterly Forecast
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-sm text-[#475569] tabular-nums">
+                          <span className="font-medium text-[#0F172A]">
+                            {item.part === 'PART_1' ? 'Part 1' : 'Part 2 & 3'}
                           </span>
-                        ) : (
-                          <span className="text-[9px] font-medium uppercase px-1.5 py-0.2 bg-zinc-900 text-zinc-400 border border-zinc-800">
-                            Core Bank
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {item.isQuarterlyForecast ? 'Forecast 2026' : 'Core bank'}
                           </span>
-                        )}
-
-                        <span className="text-[10px] text-zinc-500">
-                          Saved: {new Date(item.savedAt).toLocaleDateString()}
-                        </span>
-
-                        {item.practicedCount > 0 && (
-                          <span className="text-[9px] px-1 bg-emerald-950 text-emerald-400 border border-emerald-800 font-semibold">
-                            Practiced {item.practicedCount}x
-                          </span>
-                        )}
-
-                        {item.source && (
-                          <span className="text-[9px] text-zinc-500 font-mono hidden md:inline">
-                            [{item.source}]
-                          </span>
-                        )}
-                      </div>
-
-                      <h4 className="text-sm font-bold text-zinc-100 uppercase tracking-tight">
-                        {item.topicTitle}
-                      </h4>
-
-                      <div className="flex flex-wrap gap-1 mt-1.5">
-                        {item.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="text-[9px] px-1.5 py-0.2 bg-zinc-900 text-zinc-400 border border-zinc-800"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Action buttons */}
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={() => {
-                          audioSynth.playClick(950);
-                          onSelectForPractice(item);
-                          onClose();
-                        }}
-                        className="flex items-center gap-1 px-2.5 py-1 text-[10px] uppercase font-bold bg-[#FF4500] hover:bg-[#ff5722] text-white border border-[#B22200] transition-colors cursor-pointer"
-                        title="Load this question to practice"
-                      >
-                        <Play className="w-2.5 h-2.5 fill-current" />
-                        <span>Practice</span>
-                      </button>
-
-                      <button
-                        onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                        className="p-1 text-zinc-400 hover:text-white border border-zinc-700 bg-zinc-900 cursor-pointer"
-                        title={isExpanded ? 'Collapse' : 'Expand full question'}
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          audioSynth.playClick(400);
-                          onRemove(item.id);
-                        }}
-                        className="p-1 text-zinc-500 hover:text-red-400 border border-zinc-800 hover:border-red-800 transition-colors cursor-pointer"
-                        title="Delete question"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expanded full questions view */}
-                  {isExpanded && (
-                    <div className="mt-3 pt-3 border-t border-zinc-800 space-y-3">
-                      {item.part === 'PART_1' ? (
-                        <div className="space-y-1.5 pl-2 border-l-2 border-[#0066CC]">
-                          {item.questions.map((q, idx) => (
-                            <div key={idx} className="text-xs text-zinc-300">
-                              <span className="text-[#0066CC] font-bold mr-1">
-                                Q{idx + 1}.
+                          <span aria-hidden="true">·</span>
+                          <span>Saved {new Date(item.savedAt).toLocaleDateString()}</span>
+                          {item.practicedCount > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#047857] font-medium">
+                                Practiced {item.practicedCount}x
                               </span>
-                              {q}
-                            </div>
-                          ))}
+                            </>
+                          )}
                         </div>
-                      ) : (
-                        <div className="space-y-2.5">
-                          <div className="p-2.5 bg-zinc-900 border border-zinc-800">
-                            <div className="text-xs font-semibold text-zinc-200 mb-1.5">
-                              {item.cuePrompt}
+
+                        {item.tags.length > 0 && (
+                          <div className="mt-1 type-sm text-[#64748B]">
+                            {item.tags.join(' · ')}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            audioSynth.playClick(950);
+                            onSelectForPractice(item);
+                            onClose();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white type-sm font-semibold ui-transition cursor-pointer whitespace-nowrap"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Practice</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setExpandedId(isExpanded ? null : item.id)}
+                          aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                          className="p-2 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F4F6F9] ui-transition cursor-pointer"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="w-4 h-4" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            audioSynth.playClick(400);
+                            onRemove(item.id);
+                          }}
+                          aria-label="Remove saved topic"
+                          className="p-2 rounded-lg text-[#475569] hover:text-[#DC2626] hover:bg-[#FEF2F2] ui-transition cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="mt-4 pt-4 border-t border-[#E2E8F0] space-y-4">
+                        {item.part === 'PART_1' ? (
+                          <ol className="space-y-2 type-body text-[#0F172A] max-w-[65ch]">
+                            {item.questions.map((q, idx) => (
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span className="text-[#475569] font-semibold tabular-nums">
+                                  {idx + 1}.
+                                </span>
+                                <span>{q}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : (
+                          <div className="space-y-4">
+                            <div>
+                              <p className="type-body font-semibold text-[#0F172A]">
+                                {item.cuePrompt}
+                              </p>
+                              {item.cuePoints && (
+                                <ul className="mt-2 space-y-1.5 pl-5 list-disc type-body text-[#475569]">
+                                  {item.cuePoints.map((pt, idx) => (
+                                    <li key={idx}>{pt}</li>
+                                  ))}
+                                </ul>
+                              )}
                             </div>
-                            {item.cuePoints && (
-                              <ul className="text-xs text-zinc-400 space-y-1 pl-2">
-                                {item.cuePoints.map((pt, idx) => (
-                                  <li key={idx} className="list-disc list-inside">
-                                    {pt}
-                                  </li>
-                                ))}
-                              </ul>
+
+                            {item.part3Questions && item.part3Questions.length > 0 && (
+                              <div className="pt-3 border-t border-[#E2E8F0]">
+                                <div className="type-sm font-semibold text-[#0F172A] mb-2">
+                                  Part 3 follow-up questions
+                                </div>
+                                <ol className="space-y-1.5 type-body text-[#475569]">
+                                  {item.part3Questions.map((p3, idx) => (
+                                    <li key={idx} className="flex items-start gap-2">
+                                      <span className="tabular-nums font-medium">{idx + 1}.</span>
+                                      <span>{p3}</span>
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Practice Notes */}
+                        <div className="pt-4 border-t border-[#E2E8F0]">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="type-sm font-semibold text-[#0F172A]">
+                              Practice notes
+                            </span>
+                            {!isEditingNotes && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNotesId(item.id);
+                                  setNotesInput(item.notes || '');
+                                }}
+                                className="type-sm font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                              >
+                                {item.notes ? 'Edit notes' : 'Add notes'}
+                              </button>
                             )}
                           </div>
 
-                          {item.part3Questions && item.part3Questions.length > 0 && (
-                            <div className="p-2.5 bg-zinc-900/60 border border-zinc-800">
-                              <div className="text-[10px] font-bold uppercase text-emerald-400 mb-1">
-                                Part 3 Discussion Questions:
-                              </div>
-                              <div className="space-y-1">
-                                {item.part3Questions.map((p3, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="text-xs text-zinc-300 flex items-start gap-1.5"
-                                  >
-                                    <span className="text-emerald-500 font-bold shrink-0">
-                                      {idx + 1}.
-                                    </span>
-                                    <span>{p3}</span>
-                                  </div>
-                                ))}
+                          {isEditingNotes ? (
+                            <div className="space-y-2.5">
+                              <textarea
+                                value={notesInput}
+                                onChange={(e) => setNotesInput(e.target.value)}
+                                placeholder="Write key vocabulary, idioms, ideas, or self-feedback..."
+                                rows={3}
+                                className="w-full p-3 rounded-xl bg-[#F4F6F9] border border-[#DCE3EC] type-body text-[#0F172A] focus:bg-white focus:border-[#1D4ED8] ui-transition"
+                              />
+                              <div className="flex items-center justify-end gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingNotesId(null)}
+                                  className="px-3 py-1.5 type-sm font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateNotes(item.id, notesInput);
+                                    setEditingNotesId(null);
+                                    audioSynth.playClick(900);
+                                  }}
+                                  className="px-4 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white type-sm font-semibold ui-transition cursor-pointer"
+                                >
+                                  Save notes
+                                </button>
                               </div>
                             </div>
+                          ) : (
+                            <p className="type-body text-[#475569]">
+                              {item.notes || 'No personal notes recorded yet.'}
+                            </p>
                           )}
                         </div>
-                      )}
-
-                      {/* Personal Notes / Vocabulary Section */}
-                      <div className="p-2.5 bg-zinc-900/90 border border-zinc-800">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] font-bold uppercase text-zinc-400 flex items-center gap-1">
-                            <FileText className="w-3 h-3 text-amber-400" />
-                            Practice Notes & Key Vocabulary:
-                          </span>
-                          {!isEditingNotes && (
-                            <button
-                              onClick={() => {
-                                setEditingNotesId(item.id);
-                                setNotesInput(item.notes || '');
-                              }}
-                              className="text-[10px] uppercase font-semibold text-amber-400 hover:underline cursor-pointer"
-                            >
-                              {item.notes ? 'Edit Notes' : '+ Add Notes'}
-                            </button>
-                          )}
-                        </div>
-
-                        {isEditingNotes ? (
-                          <div className="space-y-2 mt-1">
-                            <textarea
-                              value={notesInput}
-                              onChange={(e) => setNotesInput(e.target.value)}
-                              placeholder="Write key vocabulary, idioms, ideas, or feedback..."
-                              className="w-full h-20 p-2 text-xs bg-zinc-950 border border-zinc-700 text-zinc-100 focus:outline-hidden"
-                            />
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() => setEditingNotesId(null)}
-                                className="px-2 py-0.5 text-[10px] uppercase font-bold text-zinc-400 hover:text-white cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                onClick={() => {
-                                  onUpdateNotes(item.id, notesInput);
-                                  setEditingNotesId(null);
-                                  audioSynth.playClick(900);
-                                }}
-                                className="px-3 py-0.5 text-[10px] uppercase font-bold bg-amber-400 text-black font-bold cursor-pointer"
-                              >
-                                Save Notes
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-zinc-300 italic">
-                            {item.notes || 'No personal notes recorded yet.'}
-                          </p>
-                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
 
-        {/* MODAL FOOTER */}
-        <div className="px-4 py-2.5 bg-zinc-950 border-t border-zinc-800 flex items-center justify-between text-[10px] text-zinc-500">
-          <span>IELTS Speaking Practice</span>
+        {/* Footer */}
+        <div className="px-6 py-4 bg-[#F4F6F9] border-t border-[#E2E8F0] flex items-center justify-between">
+          <span className="type-sm text-[#475569] tabular-nums">
+            Showing {filtered.length} of {savedQuestions.length}
+          </span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-3 py-1 uppercase font-bold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:bg-zinc-700 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-white hover:bg-[#EBF0F6] text-[#0F172A] border border-[#DCE3EC] type-sm font-semibold ui-transition cursor-pointer"
           >
             Close
           </button>

@@ -31,7 +31,7 @@ export interface SavedQuestion {
   part: PartType;
   topicTitle: string;
   tags: string[];
-  questions: string[]; // For Part 1, all questions; For Part 2, the prompt + bullet points
+  questions: string[];
   cuePrompt?: string;
   cuePoints?: string[];
   part3Questions?: string[];
@@ -51,34 +51,3 @@ export interface RollHistoryItem {
 }
 
 export type LcdColorTheme = 'AMBER' | 'GREEN' | 'MONO';
-
-export type UserRole = 'admin' | 'student';
-
-export interface AppUser {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  photoURL: string | null;
-  role: UserRole;
-}
-
-export interface AudioRecordingItem {
-  id: string;
-  blobUrl?: string; // in local memory (URL.createObjectURL)
-  fileName: string;
-  mimeType: string;
-  durationSeconds: number;
-  createdAt: number;
-  topicTitle: string;
-  part: PartType;
-  // Google Drive upload info
-  driveFileId?: string;
-  driveWebViewLink?: string;
-  driveFolderId?: string;
-  uploadedAt?: number;
-  userEmail?: string;
-  userName?: string;
-  userId?: string;
-  // Shared with admin status
-  isSharedWithAdmin?: boolean;
-}

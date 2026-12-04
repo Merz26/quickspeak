@@ -1,22 +1,11 @@
 import React, { useState } from 'react';
 import { PartType } from '../types';
-import {
-  Dices,
-  Filter,
-  Search,
-  Sparkles,
-  Database,
-  X,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+import { Search, X, Play, RotateCcw } from 'lucide-react';
 import { audioSynth } from '../utils/audio';
 
 interface GachaControlsProps {
   currentPart: PartType;
   onSelectPart: (part: PartType) => void;
-  onPullGacha: () => void;
-  isRolling: boolean;
   selectedTag: string;
   onSelectTag: (tag: string) => void;
   availableTags: string[];
@@ -26,13 +15,23 @@ interface GachaControlsProps {
   onSearchTopicQueryChange: (query: string) => void;
   totalFilteredCount: number;
   totalPoolCount: number;
+  // Practice timer controls
+  timerActive: boolean;
+  timerSeconds: number;
+  timerPhase: 'PREP' | 'SPEAK' | null;
+  onStartTimer: (phase: 'PREP' | 'SPEAK') => void;
+  onResetTimer: () => void;
 }
+
+const formatTimer = (s: number) => {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+};
 
 export const GachaControls: React.FC<GachaControlsProps> = ({
   currentPart,
   onSelectPart,
-  onPullGacha,
-  isRolling,
   selectedTag,
   onSelectTag,
   availableTags,
@@ -42,179 +41,279 @@ export const GachaControls: React.FC<GachaControlsProps> = ({
   onSearchTopicQueryChange,
   totalFilteredCount,
   totalPoolCount,
+  timerActive,
+  timerSeconds,
+  timerPhase,
+  onStartTimer,
+  onResetTimer,
 }) => {
-  // Collapsible toggle state for the filter/database tools
-  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [selectedTimerPhase, setSelectedTimerPhase] = useState<'PREP' | 'SPEAK'>('PREP');
+
+  const hasActiveFilters =
+    selectedTag !== 'ALL' || searchTopicQuery.trim().length > 0 || !quarterlyOnly;
+
+  const activePhase = timerActive && timerPhase ? timerPhase : selectedTimerPhase;
+  const displayedSeconds = timerActive
+    ? timerSeconds
+    : selectedTimerPhase === 'PREP'
+      ? 60
+      : 120;
 
   return (
-    <div
-      id="hardware-controls-bay"
-      className="border border-zinc-700 bg-zinc-950 p-2 sm:p-2.5 font-mono select-none"
-    >
-      {/* COMPACT MAIN BAR: RANDOM BUTTON + COMPACT PART CHOOSER + COLLAPSE OPTIONS TOGGLE */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* LEFT: COMPACT PART 1 & PART 2 TOGGLE */}
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center bg-zinc-900 border border-zinc-700 p-0.5">
+    <div className="space-y-6">
+      {/* Topic Pool & Filter Controls */}
+      <section className="bg-white border border-[#DCE3EC] rounded-2xl p-6 space-y-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="type-heading text-[#0F172A]">Topic pool</h2>
+          <span className="type-sm text-[#475569] tabular-nums whitespace-nowrap">
+            {totalFilteredCount} of {totalPoolCount}
+          </span>
+        </div>
+
+        {/* Exam Part Segmented Control */}
+        <div className="space-y-1.5">
+          <span className="block type-sm font-medium text-[#475569]">Exam section</span>
+          <div
+            role="tablist"
+            aria-label="Exam section"
+            className="grid grid-cols-2 p-1 rounded-xl bg-[#EBF0F6]"
+          >
             <button
+              type="button"
+              role="tab"
+              aria-selected={currentPart === 'PART_1'}
               onClick={() => {
                 audioSynth.playClick(850);
                 onSelectPart('PART_1');
               }}
-              className={`px-3 py-1.5 text-xs font-bold uppercase transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                 currentPart === 'PART_1'
-                  ? 'bg-[#0066CC] text-white shadow-xs'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               Part 1
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={currentPart === 'PART_2'}
               onClick={() => {
                 audioSynth.playClick(950);
                 onSelectPart('PART_2');
               }}
-              className={`px-3 py-1.5 text-xs font-bold uppercase transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                 currentPart === 'PART_2'
-                  ? 'bg-[#FFCC00] text-black shadow-xs'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               Part 2 &amp; 3
             </button>
           </div>
-
-          {/* Quick Counter */}
-          <span className="text-[10px] text-zinc-500 hidden sm:inline font-mono">
-            ({totalFilteredCount}/{totalPoolCount})
-          </span>
         </div>
 
-        {/* CENTER / PRIMARY ACTION: RANDOM QUESTION (GACHA PULL) */}
-        <div className="flex items-center gap-2">
-          <button
-            id="btn-pull-gacha"
-            onClick={onPullGacha}
-            disabled={isRolling || totalFilteredCount === 0}
-            className="py-1.5 sm:py-2 px-4 sm:px-6 tactile-button-orange text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 border border-white/40 disabled:opacity-50 cursor-pointer shadow-[0_2px_0_#992600]"
+        {/* Scope Segmented Control */}
+        <div className="space-y-1.5">
+          <span className="block type-sm font-medium text-[#475569]">Question set</span>
+          <div
+            role="tablist"
+            aria-label="Question set"
+            className="grid grid-cols-2 p-1 rounded-xl bg-[#EBF0F6]"
           >
-            <Dices className={`w-4 h-4 ${isRolling ? 'animate-spin' : ''}`} />
-            <span>{isRolling ? 'Rolling...' : 'Random Question'}</span>
-          </button>
-        </div>
-
-        {/* RIGHT: DATABASE / FILTER COLLAPSE ACCORDION BUTTON */}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              audioSynth.playClick(750);
-              setIsOptionsOpen(!isOptionsOpen);
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold uppercase border transition-colors cursor-pointer ${
-              isOptionsOpen || selectedTag !== 'ALL' || searchTopicQuery || !quarterlyOnly
-                ? 'bg-zinc-800 text-amber-300 border-amber-500/50'
-                : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200'
-            }`}
-          >
-            <Filter className="w-3 h-3 text-amber-400" />
-            <span>Database Filter</span>
-            {isOptionsOpen ? (
-              <ChevronUp className="w-3 h-3" />
-            ) : (
-              <ChevronDown className="w-3 h-3" />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* COLLAPSIBLE DATABASE OPTIONS DRAWER */}
-      {isOptionsOpen && (
-        <div className="mt-2 pt-2 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-          {/* 1. FORECAST 2026 vs ALL TOPICS TOGGLE */}
-          <div className="sm:col-span-3 flex items-center gap-1">
             <button
               type="button"
+              role="tab"
+              aria-selected={quarterlyOnly}
               onClick={() => {
                 audioSynth.playClick(800);
                 onToggleQuarterlyOnly(true);
               }}
-              className={`flex-1 flex items-center justify-center gap-1 py-1 px-1.5 text-[9px] uppercase font-bold border transition-colors cursor-pointer ${
+              className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                 quarterlyOnly
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500'
-                  : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              <Sparkles className="w-2.5 h-2.5 text-amber-400" />
-              <span>Forecast '26</span>
+              Forecast 2026
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={!quarterlyOnly}
               onClick={() => {
                 audioSynth.playClick(800);
                 onToggleQuarterlyOnly(false);
               }}
-              className={`flex-1 flex items-center justify-center gap-1 py-1 px-1.5 text-[9px] uppercase font-bold border transition-colors cursor-pointer ${
+              className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer ${
                 !quarterlyOnly
-                  ? 'bg-zinc-800 text-white border-zinc-500'
-                  : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+                  ? 'bg-white text-[#0F172A] shadow-xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              <Database className="w-2.5 h-2.5 text-zinc-400" />
-              <span>All Topics</span>
+              All topics
             </button>
           </div>
+        </div>
 
-          {/* 2. KEYWORD SEARCH */}
-          <div className="sm:col-span-5 flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 px-2 py-1">
-            <Search className="w-3 h-3 text-zinc-400 shrink-0" />
+        {/* Keyword Search */}
+        <div className="space-y-1.5">
+          <label htmlFor="topic-search-input" className="block type-sm font-medium text-[#475569]">
+            Search topics
+          </label>
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 text-[#475569] absolute left-3.5 pointer-events-none" />
             <input
+              id="topic-search-input"
               type="text"
               value={searchTopicQuery}
               onChange={(e) => onSearchTopicQueryChange(e.target.value)}
-              placeholder="Search topics (travel, technology, work)..."
-              className="w-full bg-transparent text-[10px] text-zinc-100 placeholder-zinc-500 focus:outline-hidden"
+              placeholder="Travel, technology, work..."
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#F4F6F9] border border-[#DCE3EC] type-sm text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:border-[#1D4ED8] ui-transition"
             />
             {searchTopicQuery && (
               <button
+                type="button"
                 onClick={() => onSearchTopicQueryChange('')}
-                className="text-zinc-500 hover:text-zinc-200 cursor-pointer p-0.5"
+                aria-label="Clear search"
+                className="absolute right-2.5 p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
               >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-
-          {/* 3. TAG FILTER DROPDOWN */}
-          <div className="sm:col-span-4 flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 px-2 py-1">
-            <select
-              value={selectedTag}
-              onChange={(e) => {
-                audioSynth.playClick(700);
-                onSelectTag(e.target.value);
-              }}
-              className="w-full bg-transparent text-[10px] text-amber-400 font-medium focus:outline-hidden cursor-pointer"
-            >
-              <option value="ALL" className="bg-zinc-900 text-zinc-200">
-                All Tags ({availableTags.length})
-              </option>
-              {availableTags.map((tag) => (
-                <option key={tag} value={tag} className="bg-zinc-900 text-zinc-200">
-                  #{tag}
-                </option>
-              ))}
-            </select>
-            {selectedTag !== 'ALL' && (
-              <button
-                onClick={() => onSelectTag('ALL')}
-                className="text-[8px] uppercase px-1 py-0.5 bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-700 cursor-pointer shrink-0"
-              >
-                Reset
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
         </div>
-      )}
+
+        {/* Category Select Dropdown */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="topic-tag-select" className="type-sm font-medium text-[#475569]">
+              Category
+            </label>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  audioSynth.playClick(700);
+                  onSelectTag('ALL');
+                  onSearchTopicQueryChange('');
+                  onToggleQuarterlyOnly(true);
+                }}
+                className="type-sm font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+          <select
+            id="topic-tag-select"
+            value={selectedTag}
+            onChange={(e) => {
+              audioSynth.playClick(700);
+              onSelectTag(e.target.value);
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F6F9] border border-[#DCE3EC] type-sm text-[#0F172A] focus:bg-white focus:border-[#1D4ED8] ui-transition cursor-pointer"
+          >
+            <option value="ALL">All categories ({availableTags.length})</option>
+            {availableTags.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      {/* Practice Timer Studio Card */}
+      <section className="bg-white border border-[#DCE3EC] rounded-2xl p-6 space-y-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="type-heading text-[#0F172A]">Practice timer</h2>
+          <span
+            className={`type-sm font-medium tabular-nums ${
+              timerActive ? 'text-[#DC2626]' : 'text-[#475569]'
+            }`}
+          >
+            {timerActive
+              ? activePhase === 'PREP'
+                ? 'Preparation running'
+                : 'Speaking running'
+              : 'Ready'}
+          </span>
+        </div>
+
+        {/* Duration Segmented Control */}
+        <div
+          role="tablist"
+          aria-label="Timer mode"
+          className="grid grid-cols-2 p-1 rounded-xl bg-[#EBF0F6]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activePhase === 'PREP'}
+            disabled={timerActive}
+            onClick={() => {
+              audioSynth.playClick(850);
+              setSelectedTimerPhase('PREP');
+            }}
+            className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer disabled:opacity-60 ${
+              activePhase === 'PREP'
+                ? 'bg-white text-[#0F172A] shadow-xs'
+                : 'text-[#475569] hover:text-[#0F172A]'
+            }`}
+          >
+            1 min prep
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activePhase === 'SPEAK'}
+            disabled={timerActive}
+            onClick={() => {
+              audioSynth.playClick(950);
+              setSelectedTimerPhase('SPEAK');
+            }}
+            className={`py-2 px-3 rounded-lg type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer disabled:opacity-60 ${
+              activePhase === 'SPEAK'
+                ? 'bg-white text-[#0F172A] shadow-xs'
+                : 'text-[#475569] hover:text-[#0F172A]'
+            }`}
+          >
+            2 min speak
+          </button>
+        </div>
+
+        {/* Readout + Single Primary Action */}
+        <div className="pt-1 flex items-center justify-between gap-4">
+          <div
+            className={`type-heading tabular-nums ${
+              timerActive && timerSeconds <= 15 ? 'text-[#DC2626]' : 'text-[#0F172A]'
+            }`}
+          >
+            {formatTimer(displayedSeconds)}
+          </div>
+
+          {timerActive ? (
+            <button
+              type="button"
+              onClick={onResetTimer}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F4F6F9] hover:bg-[#EBF0F6] text-[#0F172A] border border-[#DCE3EC] type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset timer</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onStartTimer(selectedTimerPhase)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white type-sm font-semibold whitespace-nowrap ui-transition cursor-pointer"
+            >
+              <Play className="w-4 h-4" />
+              <span>Start timer</span>
+            </button>
+          )}
+        </div>
+      </section>
     </div>
   );
 };
