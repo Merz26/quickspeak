@@ -2,5 +2,5 @@
   "name": "QuickSpeak",
   "description": "Randomize IELTS Speaking Forecast 2026 questions across Part 1, Part 2 & Part 3 with topic tagging, practice timer, and saved question bank for practice sessions.",
   "requestFramePermissions": ["microphone"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
